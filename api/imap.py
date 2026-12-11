@@ -5,15 +5,17 @@ from email.utils import parseaddr, parsedate_to_datetime
 import hashlib
 import imaplib
 import logging
+import os
 import socket
 import ssl
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 
 # Keep console noise minimal: suppress Werkzeug access logs and keep logger at ERROR only
 logging.getLogger("werkzeug").setLevel(logging.ERROR)
 logger = logging.getLogger("imap_worker")
 logger.setLevel(logging.ERROR)
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 app = Flask(__name__)
 
 IMAP_HOSTS = {
@@ -173,6 +175,11 @@ def extract_body(msg) -> str:
     return "<p style='font-family:sans-serif;padding:16px;'>Empty message body</p>"
 
 
+@app.route("/", methods=["GET"])
+def index_route():
+    return send_from_directory(BASE_DIR, "index.html")
+
+
 @app.route("/api/imap", methods=["POST"])
 def sync_imap():
     data = request.get_json(silent=True) or {}
@@ -228,6 +235,7 @@ def sync_imap():
         if start_date:
             criteria.extend(["SINCE", format_imap_date(start_date)])
         if end_date:
+            # IMAP BEFORE is exclusive, so add 1 day to include end_date
             next_day = end_date + datetime.timedelta(days=1)
             criteria.extend(["BEFORE", format_imap_date(next_day)])
 
@@ -331,3 +339,13 @@ def sync_imap():
             "invalidAccount": False,
             "error": "Temporary sync interruption"
         }), 200
+
+
+@app.route("/<path:subpath>", methods=["GET"])
+def local_spa_fallback(subpath: str):
+    if subpath.startswith("api/"):
+        return jsonify({"ok": False, "error": "Not found"}), 404
+    candidate = os.path.abspath(os.path.join(BASE_DIR, subpath))
+    if candidate.startswith(BASE_DIR) and os.path.isfile(candidate):
+        return send_from_directory(BASE_DIR, subpath)
+    return send_from_directory(BASE_DIR, "index.html")
