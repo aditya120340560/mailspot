@@ -228,7 +228,6 @@ def sync_imap():
         if start_date:
             criteria.extend(["SINCE", format_imap_date(start_date)])
         if end_date:
-            # IMAP BEFORE is exclusive, so add 1 day to include end_date
             next_day = end_date + datetime.timedelta(days=1)
             criteria.extend(["BEFORE", format_imap_date(next_day)])
 
