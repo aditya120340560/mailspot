@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/imap.py": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    { "source": "/api/imap", "destination": "/api/imap.py" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
